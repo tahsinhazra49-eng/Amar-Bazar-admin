@@ -825,8 +825,17 @@ $("#forgotBtn").addEventListener("click", async () => {
 });
 $("#logoutBtn").addEventListener("click", () => signOut(auth));
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   if (user) {
+    // অ্যাডমিন যাচাই: Firestore-এর admins/{uid} ডকুমেন্ট না থাকলে ঢুকতে দেওয়া হবে না
+    let isAdminUser = false;
+    try { isAdminUser = (await getDoc(doc(db, "admins", user.uid))).exists(); } catch (e) { isAdminUser = false; }
+    if (!isAdminUser) {
+      await signOut(auth);
+      $("#loginError").textContent = "এই অ্যাকাউন্টের অ্যাডমিন অনুমতি নেই।";
+      $("#loginError").hidden = false;
+      return;
+    }
     $("#loginScreen").hidden = true;
     $("#app").hidden = false;
     $("#sideUserEmail").textContent = user.email;
