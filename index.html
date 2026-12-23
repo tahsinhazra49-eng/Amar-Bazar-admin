@@ -379,13 +379,13 @@ select.select-status{border-radius:999px;font-size:12px;font-weight:700;padding:
 .lbl .l-bc svg rect{fill:#000}
 .lbl .l-no{font-size:11px;font-weight:700;margin-top:.5mm}
 #printRoot.pl-label .lbl{width:100mm;height:70mm;break-after:page;page-break-after:always}
-#printRoot.pl-a4{display:grid;grid-template-columns:repeat(2,99mm)}
-#printRoot.pl-a4 .lbl{width:99mm;height:70mm}
+.sheet{display:grid;grid-template-columns:repeat(2,99mm);grid-auto-rows:66mm;width:198mm;height:264mm;margin:0 auto;overflow:hidden;break-after:page;page-break-after:always}
+.sheet:last-child{break-after:auto;page-break-after:auto}
+#printRoot.pl-a4 .lbl{width:99mm;height:66mm;min-height:0}
 @media print{
   html,body{background:#fff!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
   body>*:not(#printRoot){display:none!important}
   #printRoot{display:block!important}
-  #printRoot.pl-a4{display:grid!important}
 }
 </style>
 </head>
@@ -3133,7 +3133,12 @@ function printOrders(list) {
   $("#pageStyle").textContent = layout === "a4" ? "@page{size:A4;margin:5mm}" : "@page{size:100mm 70mm;margin:0}";
   const root = $("#printRoot");
   root.className = "pl-" + layout;
-  root.innerHTML = list.map(labelHtml).join("");
+  if (layout === "a4") {
+    // প্রতি পাতায় ৮টি আলাদা শিট, যাতে লেবেল মাঝখানে কেটে না যায়
+    let html = "";
+    for (let i = 0; i < list.length; i += 8) html += `<div class="sheet">${list.slice(i, i + 8).map(labelHtml).join("")}</div>`;
+    root.innerHTML = html;
+  } else root.innerHTML = list.map(labelHtml).join("");
   const done = () => { window.removeEventListener("afterprint", done); root.innerHTML = ""; markPrinted(list); };
   window.addEventListener("afterprint", done);
   setTimeout(() => window.print(), 60);
