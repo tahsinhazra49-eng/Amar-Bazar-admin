@@ -582,6 +582,7 @@ var iv=setInterval(check,120);setTimeout(hide,MAX);})();
               <option value="out">স্টক শেষ</option>
             </select>
           </div>
+          <div style="text-align:right;margin:0 0 10px"><button class="btn btn-danger btn-sm" id="productDeleteAll" type="button">সব প্রোডাক্ট মুছুন</button></div>
           <div class="bulk-bar" id="productBulkBar" hidden>
             <span id="productBulkCount">0টি নির্বাচিত</span>
             <button class="btn btn-danger btn-sm" id="productBulkDelete">নির্বাচিত মুছুন</button>
@@ -622,7 +623,7 @@ var iv=setInterval(check,120);setTimeout(hide,MAX);})();
             </label>
           </div>
           <div class="print-bar">
-            <button class="btn btn-dark" id="printSelBtn" disabled>🖨 সিলেক্টেড প্রিন্ট (0)</button>
+            <button class="btn btn-dark" id="printSelBtn" disabled>সিলেক্টেড প্রিন্ট (0)</button>
             <button class="btn btn-outline" id="selUnprintedBtn" type="button">প্রিন্ট হয়নি এমনগুলো সিলেক্ট করুন</button>
             <label class="row-sub">লেবেলের ধরন:
               <select id="printLayout" class="input">
@@ -2744,7 +2745,7 @@ function buildCategoryLinkItems() {
 }
 function categoryLinkFor(c) {
   let base = $("#clShopUrl").value.trim();
-  if (!base) base = location.origin + location.pathname.replace(/[^/]*$/, "");
+  if (!base) base = LINK_BASE;
   if (!/^https?:\/\//i.test(base)) base = "https://" + base;
   base = base.replace(/[?#].*$/, "").replace(/index\.html$/i, "").replace(/\/?$/, "/");
   const q = new URLSearchParams();
@@ -2833,13 +2834,14 @@ function renderProductsTable() {
     items.length ? items.map((p) => `
       <tr>
         <td><input type="checkbox" class="chk" data-psel="${p.id}" ${selectedProductIds.has(p.id)?"checked":""}></td>
-        <td><div class="cell-product">${productThumbHtml(p.imageUrl)}<span class="row-name">${esc(p.name)}</span></div></td>
+        <td><div class="cell-product">${productThumbHtml(p.imageUrl)}<span class="row-name">${esc(p.name)}<br><small>${productCode(p.id)}</small></span></div></td>
         <td><span class="badge ${badgeClass[p.category]||""}">${esc(p.category)}</span></td>
         <td>${esc(priceLabel(p))}</td>
         <td>${p.inStock!==false?"—":"০"}</td>
         <td><span class="badge ${p.inStock!==false?"b-stock":"b-oos"}">${p.inStock!==false?"Active":"Out of Stock"}</span></td>
         <td>
           <div class="row-actions">
+            <button class="act-btn" data-link="${p.id}" style="width:auto;padding:0 10px;white-space:nowrap">লিংক কপি</button>
             <button class="act-btn" data-view="${p.id}" title="বিস্তারিত দেখুন">${ICON.eye}</button>
             <button class="act-btn" data-edit="${p.id}" title="এডিট">${ICON.edit}</button>
             <button class="act-btn danger" data-del="${p.id}" title="মুছুন">${ICON.trash}</button>
@@ -2856,6 +2858,22 @@ function renderProductsTable() {
     renderProductsTable();
   });
 }
+const productCode = (id) => id.slice(0, 6);
+const LINK_BASE = "https://kp-amar-bazar.vercel.app/";
+function productLink(id) {
+  const base = ($("#clShopUrl").value.trim() || LINK_BASE).replace(/\/*$/, "/");
+  return base + "api/p?" + id.slice(0, 6);
+}
+$("#productDeleteAll").addEventListener("click", async () => {
+  if (prompt("সব প্রোডাক্ট চিরতরে মুছে যাবে। নিশ্চিত হলে DELETE লিখুন") !== "DELETE") return;
+  try {
+    const snap = await getDocs(collection(db, "products"));
+    await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+    selectedProductIds.clear();
+    showToast("সব প্রোডাক্ট মুছে ফেলা হয়েছে");
+  } catch (e) { showToast("সব মোছা যায়নি, আবার চেষ্টা করুন"); }
+  await loadProducts();
+});
 function updateProductBulkBar() {
   const n = selectedProductIds.size;
   $("#productBulkBar").hidden = n === 0;
@@ -2875,6 +2893,13 @@ $("#productsTable").addEventListener("change", (e) => {
   updateProductBulkBar();
 });
 $("#productsTable").addEventListener("click", async (e) => {
+  const link = e.target.closest("[data-link]");
+  if (link) {
+    const url = productLink(link.dataset.link);
+    try { await navigator.clipboard.writeText(url); showToast("লিংক কপি হয়েছে"); }
+    catch (err) { prompt("লিংকটি কপি করুন", url); }
+    return;
+  }
   const view = e.target.closest("[data-view]");
   if (view) { const p = allProducts.find((x) => x.id === view.dataset.view); openModal(p.name, productDetailRows(p), p.imageUrl); return; }
   const edit = e.target.closest("[data-edit]"); if (edit) { setTab("products"); loadProductIntoForm(allProducts.find((p) => p.id === edit.dataset.edit)); return; }
@@ -2998,7 +3023,7 @@ function orderDetailRows(o) {
     ["মোট মূল্য", `৳${fmt(o.totalAmount)}`], ["স্ট্যাটাস", STATUS_LABEL[o.status] || "পেন্ডিং"],
     ["সময়", o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleString("bn-BD") : "—"],
   ];
-  return `<div>${rows.map(([k,v]) => `<div class="m-row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}${canPrint(o) ? `<div style="margin-top:14px"><button class="btn btn-dark" data-mprint="${esc(o.id)}">🖨 লেবেল প্রিন্ট</button></div>` : ""}</div>`;
+  return `<div>${rows.map(([k,v]) => `<div class="m-row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}${canPrint(o) ? `<div style="margin-top:14px"><button class="btn btn-dark" data-mprint="${esc(o.id)}">লেবেল প্রিন্ট</button></div>` : ""}</div>`;
 }
 function renderOrdersTable() {
   renderOrderFilterTabs();
@@ -3026,12 +3051,12 @@ function renderOrdersTable() {
         <td>
           <select class="select-status" data-status="${o.id}">
             ${ORDER_STATUSES.map((s) => `<option value="${s}" ${((o.status||"Pending")===s)?"selected":""}>${STATUS_LABEL[s]}</option>`).join("")}
-          </select>${isPrinted(o) ? `<div><span class="pr-badge">🖨 প্রিন্ট হয়েছে ✓</span></div>` : ""}
+          </select>${isPrinted(o) ? `<div><span class="pr-badge">প্রিন্ট হয়েছে ✓</span></div>` : ""}
         </td>
         <td class="row-sub">${o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleDateString("bn-BD") : "—"}</td>
         <td>
           <div class="row-actions">
-            <button class="act-btn" data-oprint="${o.id}" title="${canPrint(o) ? "লেবেল প্রিন্ট" : "কনফার্ম করার পর প্রিন্ট করা যাবে"}" ${canPrint(o) ? "" : `disabled style="opacity:.3;cursor:not-allowed"`}>🖨</button>
+            <button class="act-btn" data-oprint="${o.id}" title="${canPrint(o) ? "লেবেল প্রিন্ট" : "কনফার্ম করার পর প্রিন্ট করা যাবে"}" ${canPrint(o) ? "" : `disabled style="opacity:.3;cursor:not-allowed"`}>প্রিন্ট</button>
             <button class="act-btn" data-oview="${o.id}" title="বিস্তারিত দেখুন">${ICON.eye}</button>
             <button class="act-btn danger" data-oorder-del="${o.id}" title="মুছুন">${ICON.trash}</button>
           </div>
@@ -3056,7 +3081,7 @@ const isPrinted = (o) => !!o.printedAt || printedLocal.has(o.id);
 function pruneSel() { for (const id of [...selOrders]) { const o = allOrders.find((x) => x.id === id); if (!o || !canPrint(o)) selOrders.delete(id); } }
 function updatePrintBar() {
   const n = selOrders.size, b = $("#printSelBtn");
-  b.disabled = !n; b.textContent = `🖨 সিলেক্টেড প্রিন্ট (${n})`;
+  b.disabled = !n; b.textContent = `সিলেক্টেড প্রিন্ট (${n})`;
   const all = $("#selAllOrders");
   if (all) { const p = lastOrderList.filter(canPrint); all.disabled = !p.length; all.checked = p.length > 0 && p.every((o) => selOrders.has(o.id)); }
 }
