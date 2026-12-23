@@ -624,6 +624,7 @@ var iv=setInterval(check,120);setTimeout(hide,MAX);})();
           </div>
           <div class="print-bar">
             <button class="btn btn-dark" id="printSelBtn" disabled>সিলেক্টেড প্রিন্ট (0)</button>
+            <button class="btn btn-dark" id="pdfSelBtn" type="button" disabled>PDF ডাউনলোড</button>
             <button class="btn btn-outline" id="selUnprintedBtn" type="button">প্রিন্ট হয়নি এমনগুলো সিলেক্ট করুন</button>
             <label class="row-sub">লেবেলের ধরন:
               <select id="printLayout" class="input">
@@ -2401,8 +2402,8 @@ function renderSalesChart(delivered) {
       ${pts.map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="#2563eb"/>`).join("")}
     </svg>
     <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px">
-      <span>${buckets[0].date.toLocaleDateString("bn-BD",{day:"numeric",month:"short"})}</span>
-      <span>${buckets[buckets.length-1].date.toLocaleDateString("bn-BD",{day:"numeric",month:"short"})}</span>
+      <span>${buckets[0].date.toLocaleDateString("bn-BD-u-nu-latn",{day:"numeric",month:"short"})}</span>
+      <span>${buckets[buckets.length-1].date.toLocaleDateString("bn-BD-u-nu-latn",{day:"numeric",month:"short"})}</span>
     </div>`;
 }
 
@@ -2959,7 +2960,7 @@ function renderOffersTable() {
         <td>${productThumbHtml(o.imageUrl)}</td>
         <td><span class="badge">${SLOT_LABEL[o.slot||"hero"]}</span><div class="row-sub">ক্রম: ${Number(o.order)||0}</div></td>
         <td style="max-width:260px;white-space:normal"><div class="row-name">${esc(o.title || o.text || "(শুধু ছবি)")}</div>${o.linkUrl ? `<div class="row-sub" style="word-break:break-all">🔗 ${esc(o.linkUrl)}</div>` : `<div class="row-sub">লিংক নেই</div>`}</td>
-        <td>${o.endsAt ? new Date(o.endsAt.seconds*1000).toLocaleString("bn-BD") : "কোনো সময়সীমা নেই"}</td>
+        <td>${o.endsAt ? new Date(o.endsAt.seconds*1000).toLocaleString("bn-BD-u-nu-latn") : "কোনো সময়সীমা নেই"}</td>
         <td><button class="toggle-switch ${o.isActive!==false?"on":""}" data-otoggle="${o.id}" aria-label="সক্রিয়/নিষ্ক্রিয়"></button></td>
         <td>
           <div class="row-actions">
@@ -3021,7 +3022,7 @@ function orderDetailRows(o) {
     ["প্রতি পিস দাম", o.unitPrice != null ? `৳${fmt(o.unitPrice)}` : "—"],
     ["ডেলিভারি চার্জ", o.deliveryFee != null ? `৳${fmt(o.deliveryFee)}` : "—"],
     ["মোট মূল্য", `৳${fmt(o.totalAmount)}`], ["স্ট্যাটাস", STATUS_LABEL[o.status] || "পেন্ডিং"],
-    ["সময়", o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleString("bn-BD") : "—"],
+    ["সময়", o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleString("bn-BD-u-nu-latn") : "—"],
   ];
   return `<div>${rows.map(([k,v]) => `<div class="m-row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}${canPrint(o) ? `<div style="margin-top:14px"><button class="btn btn-dark" data-mprint="${esc(o.id)}">লেবেল প্রিন্ট</button></div>` : ""}</div>`;
 }
@@ -3053,7 +3054,7 @@ function renderOrdersTable() {
             ${ORDER_STATUSES.map((s) => `<option value="${s}" ${((o.status||"Pending")===s)?"selected":""}>${STATUS_LABEL[s]}</option>`).join("")}
           </select>${isPrinted(o) ? `<div><span class="pr-badge">প্রিন্ট হয়েছে ✓</span></div>` : ""}
         </td>
-        <td class="row-sub">${o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleDateString("bn-BD") : "—"}</td>
+        <td class="row-sub">${o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleDateString("bn-BD-u-nu-latn") : "—"}</td>
         <td>
           <div class="row-actions">
             <button class="act-btn" data-oprint="${o.id}" title="${canPrint(o) ? "লেবেল প্রিন্ট" : "কনফার্ম করার পর প্রিন্ট করা যাবে"}" ${canPrint(o) ? "" : `disabled style="opacity:.3;cursor:not-allowed"`}>প্রিন্ট</button>
@@ -3080,6 +3081,7 @@ const printedLocal = (() => { try { return new Set(JSON.parse(localStorage.getIt
 const isPrinted = (o) => !!o.printedAt || printedLocal.has(o.id);
 function pruneSel() { for (const id of [...selOrders]) { const o = allOrders.find((x) => x.id === id); if (!o || !canPrint(o)) selOrders.delete(id); } }
 function updatePrintBar() {
+  $("#pdfSelBtn").disabled = !selOrders.size;
   const n = selOrders.size, b = $("#printSelBtn");
   b.disabled = !n; b.textContent = `সিলেক্টেড প্রিন্ট (${n})`;
   const all = $("#selAllOrders");
@@ -3103,7 +3105,7 @@ function qrSvg(text) {
 }
 function labelHtml(o) {
   const disp = o.orderId || ("OLD-" + String(o.id).slice(0, 6).toUpperCase());
-  const when = o.timestamp ? new Date(o.timestamp.seconds * 1000).toLocaleString("bn-BD", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const when = o.timestamp ? new Date(o.timestamp.seconds * 1000).toLocaleString("bn-BD-u-nu-latn", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   const items = Array.isArray(o.items) && o.items.length
     ? o.items.map((i) => `${i.name} — ${i.details || "পিস: " + i.qty}`).join("; ")
     : `${o.productName || ""}${o.customDetails ? " — " + o.customDetails : ""}`;
@@ -3126,6 +3128,49 @@ function labelHtml(o) {
     </div>
   </div>`;
 }
+const loadScript = (src) => new Promise((ok, fail) => {
+  const el = document.createElement("script");
+  el.src = src; el.onload = ok; el.onerror = () => { el.remove(); fail(); };
+  document.head.appendChild(el);
+});
+// প্রতিটি পাতা ছবি হিসেবে PDF-এ বসে, তাই সব অ্যাপ ও প্রিন্টারে একই দেখায়
+async function downloadPdf(list) {
+  const btn = $("#pdfSelBtn");
+  const a4 = $("#printLayout").value === "a4";
+  const per = a4 ? 8 : 1, w = a4 ? 99 : 100, h = 70;
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff";
+  document.body.appendChild(box);
+  btn.disabled = true; btn.textContent = "PDF তৈরি হচ্ছে…";
+  try {
+    if (!window.html2canvas) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    if (!window.jspdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    await document.fonts.ready;
+    const pdf = new window.jspdf.jsPDF(a4 ? { unit: "mm", format: "a4" } : { unit: "mm", format: [100, 70], orientation: "landscape" });
+    for (let i = 0; i < list.length; i++) {
+      box.innerHTML = labelHtml(list[i]);
+      const el = box.firstElementChild;
+      el.style.width = w + "mm"; el.style.height = h + "mm";
+      el.querySelectorAll(".clamp2,.clamp3").forEach((n) => { n.style.display = "block"; n.style.maxHeight = (n.classList.contains("clamp2") ? 2.4 : 3.6) + "em"; });
+      el.querySelectorAll("svg").forEach((g) => { const r = g.getBoundingClientRect(); g.setAttribute("width", r.width); g.setAttribute("height", r.height); });
+      const canvas = await window.html2canvas(el, { scale: 3, backgroundColor: "#fff" });
+      const n = i % per;
+      if (i && !n) pdf.addPage();
+      const x = a4 ? 6 + (n % 2) * w : 0, y = a4 ? 8.5 + Math.floor(n / 2) * h : 0;
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", x, y, w, h);
+    }
+    pdf.save("labels-" + new Date().toISOString().slice(0, 10) + ".pdf");
+    markPrinted(list);
+  } catch (e) {
+    console.error(e);
+    showToast("PDF তৈরি হয়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন");
+  } finally {
+    box.remove();
+    btn.textContent = "PDF ডাউনলোড";
+    updatePrintBar();
+  }
+}
+$("#pdfSelBtn").addEventListener("click", () => downloadPdf(allOrders.filter((o) => selOrders.has(o.id) && canPrint(o))));
 function printOrders(list) {
   if (!list.length) return;
   const layout = $("#printLayout").value;
@@ -3259,7 +3304,7 @@ function renderPaymentsTable() {
         <td><div class="cell-product">${productThumbHtml(getOrderImage(o))}<div><span class="row-name">${esc(o.productName || "—")}</span>${o.orderId ? `<div class="row-sub"><b>${esc(o.orderId)}</b></div>` : ""}${o.customDetails ? `<div class="row-sub" style="white-space:normal;max-width:220px">${esc(String(o.customDetails).split(" | ")[0])}</div>` : ""}</div></div></td>
         <td style="min-width:170px"><div class="row-name">${esc(o.customerName || "—")}</div><div class="row-sub">${esc(o.customerPhone || "")}</div><div class="row-sub">প্রেরক: ${esc(o.paymentSender || "—")}</div></td>
         <td style="min-width:190px"><div class="row-sub">পেমেন্ট আইডি (TrxID)</div><div class="row-name" style="user-select:all">${esc(o.paymentTrx || "—")}</div><div class="row-sub" style="margin-top:4px">অর্ডার আইডি</div><div class="row-name" style="user-select:all;font-size:12px">${esc(o.id)}</div></td>
-        <td><div class="row-name">${esc(PAY_NAMES[o.paymentMethod] || o.paymentMethod || "—")}</div><div class="row-sub">৳${fmt(o.totalAmount)}</div><div class="row-sub">${o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleString("bn-BD") : "—"}</div></td>
+        <td><div class="row-name">${esc(PAY_NAMES[o.paymentMethod] || o.paymentMethod || "—")}</div><div class="row-sub">৳${fmt(o.totalAmount)}</div><div class="row-sub">${o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleString("bn-BD-u-nu-latn") : "—"}</div></td>
         <td>${badge(o)}</td>
         <td><div class="row-actions" style="flex-wrap:wrap">
           ${payState(o) !== "ok" ? `<button class="btn btn-sm btn-yellow" data-payset="${o.id}" data-st="ok">নিশ্চিত করুন</button>` : ""}
@@ -3350,6 +3395,25 @@ function scan(){
 }
 scan();
 new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+// স্ক্রিনে ও লেবেলে সব বাংলা সংখ্যা ইংরেজিতে (1 2 3) দেখায়
+(() => {
+  const fix = (n) => {
+    const p = n.parentElement;
+    if (!p || p.closest("script,style,textarea") || (p.tagName === "OPTION" && !p.hasAttribute("value"))) return;
+    const t = n.nodeValue.replace(/[০-৯]/g, (d) => d.charCodeAt(0) - 2534);
+    if (t !== n.nodeValue) n.nodeValue = t;
+  };
+  const walk = (root) => {
+    if (root.nodeType === 3) return fix(root);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) fix(w.currentNode);
+  };
+  walk(document.body);
+  new MutationObserver((list) => list.forEach((m) => m.type === "characterData" ? fix(m.target) : m.addedNodes.forEach(walk)))
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
 </script>
 </body>
