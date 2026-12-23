@@ -3267,5 +3267,60 @@ $("#globalSearch").addEventListener("keydown", (e) => {
 renderCatPick();
 renderCategoryFields();
 </script>
+<script>
+/* ===== Cloudinary ছবি আপলোড: নিচের দুটো নাম বসাও ===== */
+(function(){
+const CLOUD_NAME = "yrf0g3n5";
+const PRESET = "amarbazar";
+
+function addButton(input, width){
+  if (input.dataset.up) return;
+  input.dataset.up = "1";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = "📷 গ্যালারি থেকে ছবি দাও";
+  btn.style.cssText = "display:block;width:100%;margin:6px 0;padding:10px;border:1px dashed #888;border-radius:10px;background:transparent;color:inherit;cursor:pointer;grid-column:1/-1;order:6";
+  const file = document.createElement("input");
+  file.type = "file"; file.accept = "image/jpeg,image/png,image/webp"; file.hidden = true;
+  (input.closest("label") || input).after(btn, file);
+  btn.onclick = () => {
+    if (CLOUD_NAME.startsWith("YOUR_") || PRESET.startsWith("YOUR_")) return alert("আগে কোডে Cloudinary-র নাম দুটো বসাও");
+    file.click();
+  };
+  file.onchange = async () => {
+    const f = file.files[0];
+    if (!f) return;
+    const saves = [...(input.closest("form")?.querySelectorAll('button[type="submit"],button:not([type])') || [])];
+    const text = btn.textContent;
+    btn.disabled = true; btn.textContent = "আপলোড হচ্ছে...";
+    saves.forEach(b => b.disabled = true);
+    try {
+      const data = new FormData();
+      data.append("file", f);
+      data.append("upload_preset", PRESET);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, { method: "POST", body: data });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error?.message || res.status);
+      input.value = out.secure_url.replace("/upload/", `/upload/f_auto,q_auto,c_limit,w_${width}/`);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    } catch (e) {
+      alert("আপলোড হয়নি: " + e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = text; file.value = "";
+      saves.forEach(b => b.disabled = false);
+    }
+  };
+}
+
+function scan(){
+  const p = document.getElementById("pImage"), o = document.getElementById("oImage");
+  if (p) addButton(p, 800);
+  if (o) addButton(o, 1200);
+  document.querySelectorAll("input.sv-url").forEach(i => addButton(i, 800));
+}
+scan();
+new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
