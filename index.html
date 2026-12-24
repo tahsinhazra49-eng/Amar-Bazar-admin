@@ -623,6 +623,7 @@ var iv=setInterval(check,120);setTimeout(hide,MAX);})();
             </label>
           </div>
           <div class="print-bar">
+            <button class="btn btn-outline" id="selAllBtn" type="button">সব সিলেক্ট করুন</button>
             <button class="btn btn-dark" id="printSelBtn" disabled>সিলেক্টেড প্রিন্ট (0)</button>
             <button class="btn btn-dark" id="pdfSelBtn" type="button" disabled>PDF ডাউনলোড</button>
             <button class="btn btn-outline" id="selUnprintedBtn" type="button">প্রিন্ট হয়নি এমনগুলো সিলেক্ট করুন</button>
@@ -2854,8 +2855,9 @@ function renderProductsTable() {
   renderPagination($("#productPagination"), page, totalPages, total, (p) => { productPage = p; renderProductsTable(); });
   updateProductBulkBar();
 
+  $("#productSelectAll").checked = list.length > 0 && list.every((p) => selectedProductIds.has(p.id));
   $("#productSelectAll").addEventListener("change", (e) => {
-    items.forEach((p) => e.target.checked ? selectedProductIds.add(p.id) : selectedProductIds.delete(p.id));
+    list.forEach((p) => e.target.checked ? selectedProductIds.add(p.id) : selectedProductIds.delete(p.id));
     renderProductsTable();
   });
 }
@@ -3084,6 +3086,7 @@ function updatePrintBar() {
   $("#pdfSelBtn").disabled = !selOrders.size;
   const n = selOrders.size, b = $("#printSelBtn");
   b.disabled = !n; b.textContent = `সিলেক্টেড প্রিন্ট (${n})`;
+  $("#selAllBtn").textContent = `সব সিলেক্ট করুন (${lastOrderList.filter(canPrint).length})`;
   const all = $("#selAllOrders");
   if (all) { const p = lastOrderList.filter(canPrint); all.disabled = !p.length; all.checked = p.length > 0 && p.every((o) => selOrders.has(o.id)); }
 }
@@ -3198,6 +3201,7 @@ async function markPrinted(list) {
   selOrders.clear(); renderOrdersTable();
 }
 try { const pl = localStorage.getItem("print_layout"); if (pl) $("#printLayout").value = pl; } catch {}
+$("#selAllBtn").addEventListener("click", () => { lastOrderList.filter(canPrint).forEach((o) => selOrders.add(o.id)); renderOrdersTable(); });
 $("#printSelBtn").addEventListener("click", () => printOrders(allOrders.filter((o) => selOrders.has(o.id) && canPrint(o))));
 $("#selUnprintedBtn").addEventListener("click", () => { lastOrderList.filter((o) => canPrint(o) && !isPrinted(o)).forEach((o) => selOrders.add(o.id)); renderOrdersTable(); });
 $("#ordersTable").addEventListener("change", (e) => {
