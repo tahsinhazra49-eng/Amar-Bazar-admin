@@ -3029,7 +3029,7 @@ $("#orderSearch").addEventListener("input", () => { orderPage = 1; renderOrdersT
 
 function orderDetailRows(o) {
   const rows = [
-    ["অর্ডার আইডি", o.orderId || "—"],
+    ["অর্ডার আইডি", orderCode(o)],
     ["আইটেমসমূহ", Array.isArray(o.items) && o.items.length ? o.items.map((i) => `${i.name} ×${i.qty} = ৳${fmt(i.lineTotal)}`).join("; ") : "—"],
     ["কাস্টমার", o.customerName || "—"], ["মোবাইল", o.customerPhone || "—"],
     ["ঠিকানা", o.customerAddress || "—"],
@@ -3048,7 +3048,7 @@ function renderOrdersTable() {
   renderOrderFilterTabs();
   let list = orderFilter === "all" ? allOrders : allOrders.filter((o) => (o.status || "Pending") === orderFilter);
   const q = $("#orderSearch").value.trim().toLowerCase();
-  if (q) list = list.filter((o) => (o.customerName||"").toLowerCase().includes(q) || (o.id||"").toLowerCase().includes(q) || (o.orderId||"").toLowerCase().includes(q) || (o.productName||"").toLowerCase().includes(q));
+  if (q) list = list.filter((o) => (o.customerName||"").toLowerCase().includes(q) || (o.id||"").toLowerCase().includes(q) || orderCode(o).toLowerCase().includes(q) || (o.productName||"").toLowerCase().includes(q));
 
   const { items, page, totalPages, total } = paginate(list, orderPage);
   orderPage = page; lastOrderList = list; pruneSel();
@@ -3059,7 +3059,7 @@ function renderOrdersTable() {
     items.length ? items.map((o) => `
       <tr>
         <td><input type="checkbox" data-osel="${o.id}" ${canPrint(o) ? "" : "disabled"} ${selOrders.has(o.id) ? "checked" : ""}></td>
-        <td><div class="cell-product">${productThumbHtml(getOrderImage(o))}<div><span class="row-name">${esc(o.productName || "—")}</span>${o.orderId ? `<div class="row-sub"><b>${esc(o.orderId)}</b></div>` : ""}${o.customDetails ? `<div class="row-sub" style="white-space:normal">${esc(o.customDetails)}</div>` : ""}</div></div></td>
+        <td><div class="cell-product">${productThumbHtml(getOrderImage(o))}<div><span class="row-name">${esc(o.productName || "—")}</span><div class="row-sub"><b>${esc(orderCode(o))}</b></div>${o.customDetails ? `<div class="row-sub" style="white-space:normal">${esc(o.customDetails)}</div>` : ""}</div></div></td>
         <td style="min-width:220px">
           <div class="row-name">${esc(o.customerName || "")}</div>
           <div class="row-sub">${esc(o.customerPhone || "")}</div>
@@ -3152,7 +3152,7 @@ function qrSvg(text) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
 }
 function labelHtml(o) {
-  const disp = o.orderId || ("OLD-" + String(o.id).slice(0, 6).toUpperCase());
+  const disp = orderCode(o);
   const when = o.timestamp ? new Date(o.timestamp.seconds * 1000).toLocaleString("bn-BD-u-nu-latn", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   const items = Array.isArray(o.items) && o.items.length
     ? o.items.map((i) => `${i.name} — ${i.details || "পিস: " + i.qty}`).join("; ")
@@ -3269,10 +3269,10 @@ function openScannedOrder() {
   if (!scanParam || scanHandled) return;
   scanHandled = true;
   const p = scanParam.trim();
-  const o = allOrders.find((x) => x.orderId === p.toUpperCase() || x.orderId === p || x.id === p);
+  const o = allOrders.find((x) => orderCode(x).toUpperCase() === p.toUpperCase() || x.id === p);
   setTab("orders");
   if (!o) { showToast("এই আইডির অর্ডার পাওয়া যায়নি: " + p); return; }
-  $("#orderSearch").value = o.orderId || o.id; orderPage = 1; renderOrdersTable();
+  $("#orderSearch").value = orderCode(o); orderPage = 1; renderOrdersTable();
   openModal(o.productName || "অর্ডার বিস্তারিত", orderDetailRows(o), getOrderImage(o));
 }
 
@@ -3343,16 +3343,16 @@ function renderPaymentsTable() {
   let list = payOrders();
   if (payFilter !== "all") list = list.filter((o) => payState(o) === payFilter);
   const q = $("#paySearch").value.trim().toLowerCase();
-  if (q) list = list.filter((o) => [o.paymentTrx, o.id, o.customerName, o.customerPhone, o.paymentSender, o.productName].some((v) => String(v || "").toLowerCase().includes(q)));
+  if (q) list = list.filter((o) => [o.paymentTrx, o.id, orderCode(o), o.customerName, o.customerPhone, o.paymentSender, o.productName].some((v) => String(v || "").toLowerCase().includes(q)));
   const { items, page, totalPages, total } = paginate(list, payPage); payPage = page;
   const badge = (o) => { const st = payState(o); return st === "ok" ? `<span class="badge" style="background:var(--green-soft,#dcfce7);color:var(--green,#15803d)">সফল</span>` : st === "fail" ? `<span class="badge" style="background:#fee2e2;color:#b91c1c">ব্যর্থ</span>` : `<span class="badge" style="background:#fef3c7;color:#b45309">যাচাই চলছে</span>`; };
   $("#paymentsTable").innerHTML = `
     <thead><tr><th>প্রোডাক্ট</th><th>কে পেমেন্ট করেছে</th><th>পেমেন্ট আইডি / অর্ডার আইডি</th><th>মাধ্যম ও পরিমাণ</th><th>অবস্থা</th><th>অ্যাকশন</th></tr></thead>
     <tbody>${items.length ? items.map((o) => `
       <tr>
-        <td><div class="cell-product">${productThumbHtml(getOrderImage(o))}<div><span class="row-name">${esc(o.productName || "—")}</span>${o.orderId ? `<div class="row-sub"><b>${esc(o.orderId)}</b></div>` : ""}${o.customDetails ? `<div class="row-sub" style="white-space:normal;max-width:220px">${esc(String(o.customDetails).split(" | ")[0])}</div>` : ""}</div></div></td>
+        <td><div class="cell-product">${productThumbHtml(getOrderImage(o))}<div><span class="row-name">${esc(o.productName || "—")}</span><div class="row-sub"><b>${esc(orderCode(o))}</b></div>${o.customDetails ? `<div class="row-sub" style="white-space:normal;max-width:220px">${esc(String(o.customDetails).split(" | ")[0])}</div>` : ""}</div></div></td>
         <td style="min-width:170px"><div class="row-name">${esc(o.customerName || "—")}</div><div class="row-sub">${esc(o.customerPhone || "")}</div><div class="row-sub">প্রেরক: ${esc(o.paymentSender || "—")}</div></td>
-        <td style="min-width:190px"><div class="row-sub">পেমেন্ট আইডি (TrxID)</div><div class="row-name" style="user-select:all">${esc(o.paymentTrx || "—")}</div><div class="row-sub" style="margin-top:4px">অর্ডার আইডি</div><div class="row-name" style="user-select:all;font-size:12px">${esc(o.id)}</div></td>
+        <td style="min-width:190px"><div class="row-sub">পেমেন্ট আইডি (TrxID)</div><div class="row-name" style="user-select:all">${esc(o.paymentTrx || "—")}</div><div class="row-sub" style="margin-top:4px">অর্ডার আইডি</div><div class="row-name" style="user-select:all;font-size:12px">${esc(orderCode(o))}</div></td>
         <td><div class="row-name">${esc(PAY_NAMES[o.paymentMethod] || o.paymentMethod || "—")}</div><div class="row-sub">৳${fmt(o.totalAmount)}</div><div class="row-sub">${o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleString("bn-BD-u-nu-latn") : "—"}</div></td>
         <td>${badge(o)}</td>
         <td><div class="row-actions" style="flex-wrap:wrap">
@@ -3390,6 +3390,9 @@ $("#globalSearch").addEventListener("keydown", (e) => {
    ========================================================================== */
 renderCatPick();
 renderCategoryFields();
+// ছোট অর্ডার আইডি: দুই প্যানেলে একই নিয়ম
+function orderCode(o) { return o.orderId || "AB-" + String(o.id).slice(0, 8).toUpperCase(); }
+
 </script>
 <script>
 /* ===== Cloudinary ছবি আপলোড: নিচের দুটো নাম বসাও ===== */
