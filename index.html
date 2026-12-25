@@ -407,6 +407,26 @@ select.select-status{border-radius:999px;font-size:12px;font-weight:700;padding:
   #printRoot{display:block!important}
 }
 </style>
+<style id="history-css">
+#statsGrid .lbl{border:0;border-radius:0;padding:0;background:none;display:block;overflow:visible;font-family:inherit}
+@media screen and (max-width:900px){
+ #statsGrid{grid-template-columns:1fr 1fr;gap:10px}
+ #statsGrid .stat{padding:12px;min-width:0}
+ #statsGrid .top{margin-bottom:8px}
+ #statsGrid .val{overflow-wrap:anywhere}
+}
+.st-Returned{background:var(--red-soft);color:var(--red)}
+#ordersTable tbody tr{cursor:pointer}
+.hist{--h:#475569;border:2px solid var(--h);border-radius:14px;padding:14px;margin-bottom:14px}
+.hist.good{--h:#15803d}.hist.mid{--h:#c2610c}.hist.bad{--h:#b91c1c}
+.hist .rate{font-size:34px;font-weight:800;color:var(--h);line-height:1.2}
+.hist .bar{height:10px;border-radius:9px;background:#e5e7eb;overflow:hidden;margin:8px 0 12px}
+.hist .bar i{display:block;height:100%;background:var(--h)}
+.hist .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:12px}
+.hist .nums b{display:block;font-size:20px}
+.hist .acts{display:flex;gap:8px;margin-top:12px}
+.hist .acts button{flex:1;padding:10px 6px;border-radius:10px;color:#fff;font-weight:700}
+</style>
 </head>
 <body>
 <div id="splash" role="status" aria-live="polite" aria-label="লোড হচ্ছে">
@@ -2159,8 +2179,8 @@ const SIZE_TYPES = {
   none: { name: "সাইজ লাগবে না (কসমেটিক্স, শাড়ি, ওড়না, গামছা...)", title: "", list: [] },
 };
 const SELL_UNITS = ["গজ","মিটার","হাত","থান","পিস"];
-const ORDER_STATUSES = ["Pending","Confirmed","Shipped","Delivered","Cancelled"];
-const STATUS_LABEL = { Pending:"পেন্ডিং", Confirmed:"কনফার্ম হয়েছে", Shipped:"পাঠানো হয়েছে", Delivered:"ডেলিভারি সম্পন্ন", Cancelled:"বাতিল" };
+const ORDER_STATUSES = ["Pending","Confirmed","Shipped","Delivered","Returned","Cancelled"];
+const STATUS_LABEL = { Pending:"পেন্ডিং", Confirmed:"কনফার্ম হয়েছে", Shipped:"পাঠানো হয়েছে", Delivered:"ডেলিভারি সম্পন্ন", Cancelled:"বাতিল", Returned:"রিটার্ন" };
 const PAGE_SIZE = 8;
 
 /* ==========================================================================
@@ -3044,6 +3064,42 @@ function orderDetailRows(o) {
   ];
   return `<div>${rows.map(([k,v]) => `<div class="m-row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}${canPrint(o) ? `<div style="margin-top:14px"><button class="btn btn-dark" data-mprint="${esc(o.id)}">লেবেল প্রিন্ট</button></div>` : ""}</div>`;
 }
+/* কাস্টমার হিস্ট্রি: একই ফোন নম্বরের অর্ডার থেকে হিসাব */
+const phoneKey = (p) => String(p || "").replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/\D/g, "").slice(-10);
+function historyHtml(o) {
+  const k = phoneKey(o.customerPhone);
+  const same = k.length === 10 ? allOrders.filter((x) => phoneKey(x.customerPhone) === k) : [];
+  const took = same.filter((x) => x.status === "Delivered").length;
+  const back = same.filter((x) => x.status === "Returned").length;
+  const done = took + back, rate = done ? Math.round(took * 100 / done) : null;
+  const tone = rate === null ? "" : rate >= 80 ? "good" : rate >= 50 ? "mid" : "bad";
+  const st = o.status || "Pending";
+  const btn = (s, t, c) => st === s ? "" : `<button data-hset="${s}" data-hid="${esc(o.id)}" style="background:${c}">${t}</button>`;
+  const acts = st === "Pending" ? btn("Confirmed", "কনফার্ম করুন", "#15803d") + btn("Cancelled", "বাতিল করুন", "#b91c1c")
+    : st === "Cancelled" ? btn("Pending", "আবার পেন্ডিং করুন", "#475569")
+    : btn("Delivered", "✅ নিয়েছে", "#15803d") + btn("Returned", "↩ রিটার্ন", "#b91c1c");
+  return `<div class="hist ${tone}">
+    <div>${esc(o.customerName || "")} · ${esc(o.customerPhone || "নম্বর নেই")}</div>
+    <div class="rate">${rate === null ? (same.length > 1 ? "ফলাফল নেই" : "নতুন কাস্টমার") : rate + "%"}</div>
+    <div class="bar"><i style="width:${rate || 0}%"></i></div>
+    <div class="nums"><div><b>${same.length}</b>মোট অর্ডার</div><div><b>${took}</b>নিয়েছে</div><div><b>${back}</b>রিটার্ন</div></div>
+    <div class="acts">${acts}</div></div>`;
+}
+function openOrder(o) {
+  const img = getOrderImage(o);
+  openModal(o.productName || "অর্ডার বিস্তারিত", historyHtml(o) + (img ? `<img class="m-img" src="${esc(img)}" alt="">` : "") + orderDetailRows(o), "");
+}
+$("#modalRoot").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-hset]"); if (!b) return;
+  b.disabled = true;
+  try {
+    await updateDoc(doc(db, "orders", b.dataset.hid), { status: b.dataset.hset });
+    await loadOrders();
+    const o = allOrders.find((x) => x.id === b.dataset.hid); if (o) openOrder(o);
+    showToast("অর্ডারের অবস্থা আপডেট হয়েছে");
+  } catch (err) { b.disabled = false; showToast("আপডেট হয়নি, আবার চেষ্টা করুন"); }
+});
+
 function renderOrdersTable() {
   renderOrderFilterTabs();
   let list = orderFilter === "all" ? allOrders : allOrders.filter((o) => (o.status || "Pending") === orderFilter);
@@ -3282,8 +3338,8 @@ $("#ordersTable").addEventListener("change", async (e) => {
   showToast("অর্ডারের অবস্থা আপডেট হয়েছে"); await loadOrders();
 });
 $("#ordersTable").addEventListener("click", async (e) => {
-  const view = e.target.closest("[data-oview]");
-  if (view) { const o = allOrders.find((x) => x.id === view.dataset.oview); openModal(o.productName || "অর্ডার বিস্তারিত", orderDetailRows(o), getOrderImage(o)); return; }
+  const view = e.target.closest("[data-oview]") || (!e.target.closest("button,input,select,a,label") && e.target.closest("tbody tr")?.querySelector("[data-oview]"));
+  if (view) { const o = allOrders.find((x) => x.id === view.dataset.oview); if (o) openOrder(o); return; }
   const del = e.target.closest("[data-oorder-del]"); if (!del) return;
   if (!confirm("অর্ডারটি স্থায়ীভাবে মুছে ফেলতে চান?")) return;
   await deleteDoc(doc(db, "orders", del.dataset.oorderDel));
