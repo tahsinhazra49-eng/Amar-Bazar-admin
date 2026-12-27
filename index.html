@@ -499,6 +499,8 @@ var iv=setInterval(check,120);setTimeout(hide,MAX);})();
       <button class="side-link" data-tab="orders"><svg class="i" viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 8h6M9 12h6"/></svg><span>অর্ডার ম্যানেজমেন্ট</span></button>
       <button class="side-link" data-tab="offers"><svg class="i" viewBox="0 0 24 24"><path d="M3 11v2a2 2 0 0 0 2 2h1l3 5v-9"/><path d="M9 8l9-5v18l-9-5"/><path d="M17 9a3 3 0 0 1 0 6"/></svg><span>অফার ও ব্যানার</span></button>
       <button class="side-link" data-tab="users"><span>👤</span><span>ইউজার ম্যানেজমেন্ট</span></button>
+<button class="side-link" data-tab="done"><span>✅ ডেলিভারি সম্পূর্ণ</span></button>
+<button class="side-link" data-tab="delivery"><span>🛵 ডেলিভারি ম্যানেজমেন্ট</span></button>
 <button class="side-link" data-tab="payments"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg><span>পেমেন্ট ম্যানেজমেন্ট</span><span class="badge-dot" id="payNavDot" hidden style="position:static;margin-left:auto"></span></button>
     </nav>
     <div class="side-foot">
@@ -764,7 +766,13 @@ var iv=setInterval(check,120);setTimeout(hide,MAX);})();
       </section>
 
       <!-- ---------------- পেমেন্ট ---------------- -->
-      <section data-tab-panel="payments" hidden>
+      <section data-tab-panel="delivery" hidden><div class="panel">
+<h3>নতুন ডেলিভারি ম্যান</h3>
+<form id="rdForm"><input class="input" id="rdName" placeholder="নাম" required><input class="input" id="rdUser" placeholder="ইউজারনেম (ইংরেজিতে)" pattern="[a-z0-9._]{3,20}" required><input class="input" id="rdPass" placeholder="পাসওয়ার্ড (কমপক্ষে ৮)" minlength="8" required><button class="btn btn-dark">অ্যাকাউন্ট বানাও</button></form>
+<h3>ডেলিভারি ম্যান</h3><div id="rdList"></div>
+<h3>অর্ডার ভাগ (কনফার্ম হওয়া)</h3><select class="input" id="rdSel"></select><input class="input" id="rdCount" type="number" min="1" placeholder="কয়টা অর্ডার? (যেমন ১০)"><button type="button" class="btn btn-dark" id="rdGive">অর্ডার দাও</button><div id="rdFree"></div>
+</div></section>
+<section data-tab-panel="payments" hidden>
         <div class="page-head">
           <div><h2>পেমেন্ট ম্যানেজমেন্ট</h2><p>পেন্ডিং ও ব্যর্থ পেমেন্ট দেখুন এবং বিকাশ/নগদ/রকেট নম্বর সেট করুন</p></div>
         </div>
@@ -2261,7 +2269,9 @@ onAuthStateChanged(auth, async (user) => {
 const TAB_TITLES = { dashboard:"ড্যাশবোর্ড", products:"প্রোডাক্ট ম্যানেজমেন্ট", offers:"অফার ও ব্যানার", payments:"পেমেন্ট ম্যানেজমেন্ট", orders:"অর্ডার ম্যানেজমেন্ট" };
 function setTab(tab) {
   $$(".side-link").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-  $$("[data-tab-panel]").forEach((s) => s.hidden = s.dataset.tabPanel !== tab);
+  $$("[data-tab-panel]").forEach((s) => s.hidden = s.dataset.tabPanel !== (tab === "done" ? "orders" : tab));
+  if (tab === "done" || tab === "orders") { doneView = tab === "done"; orderFilter = "all"; orderPage = 1; $("#orderFilterTabs").hidden = doneView; renderOrdersTable(); }
+  if (tab === "delivery") loadRiders();
   closeSidebar();
 }
 $("#sideNav").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
@@ -3060,10 +3070,12 @@ $("#offersTable").addEventListener("click", async (e) => {
    ========================================================================== */
 let orderFilter = "all";
 let orderPage = 1;
+let doneView = false;
+const viewOrders = () => allOrders.filter((o) => (o.status === "Delivered") === doneView);
 function renderOrderFilterTabs() {
   const tabs = [{ key: "all", label: "সব অর্ডার" }, ...ORDER_STATUSES.map((s) => ({ key: s, label: STATUS_LABEL[s] }))];
   $("#orderFilterTabs").innerHTML = tabs.map((t) => {
-    const count = t.key === "all" ? allOrders.length : allOrders.filter((o) => (o.status||"Pending") === t.key).length;
+    const count = t.key === "all" ? viewOrders().length : viewOrders().filter((o) => (o.status||"Pending") === t.key).length;
     return `<button type="button" class="tab2 ${orderFilter===t.key?"on":""}" data-of="${t.key}">${t.label} <b>(${count})</b></button>`;
   }).join("");
 }
@@ -3083,6 +3095,7 @@ function orderDetailRows(o) {
     ["প্রতি পিস দাম", o.unitPrice != null ? `৳${fmt(o.unitPrice)}` : "—"],
     ["ডেলিভারি চার্জ", o.deliveryFee != null ? `৳${fmt(o.deliveryFee)}` : "—"],
     ["মোট মূল্য", `৳${fmt(o.totalAmount)}`], ["স্ট্যাটাস", STATUS_LABEL[o.status] || "পেন্ডিং"],
+    ["ডেলিভারি ম্যান", o.riderName || "—"],
     ["সময়", o.timestamp ? new Date(o.timestamp.seconds*1000).toLocaleString("bn-BD-u-nu-latn") : "—"],
   ];
   return `<div>${rows.map(([k,v]) => `<div class="m-row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}${canPrint(o) ? `<div style="margin-top:14px"><button class="btn btn-dark" data-mprint="${esc(o.id)}">লেবেল প্রিন্ট</button></div>` : ""}</div>`;
@@ -3145,7 +3158,7 @@ function renderOrdersTable() {
   renderOrderFilterTabs();
   if (!usersTried && allOrders.length) { usersTried = true; getDocs(collection(db, "users")).then((s) => { allUsers = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrdersTable(); }).catch(() => {}); }
   $("#ordDash").innerHTML = dashHtml(allOrders, true);
-  let list = orderFilter === "all" ? allOrders : allOrders.filter((o) => stOf(o) === orderFilter);
+  let list = orderFilter === "all" ? viewOrders() : viewOrders().filter((o) => stOf(o) === orderFilter);
   const q = $("#orderSearch").value.trim().toLowerCase();
   if (q) list = list.filter((o) => [o.customerName, o.customerPhone, o.id, orderCode(o), emailOf(o)].join(" ").toLowerCase().includes(q));
   const { items, page, totalPages, total } = paginate(list, orderPage);
@@ -3242,7 +3255,7 @@ function labelHtml(o) {
     <div class="l-tot"><span>ডেলিভারি ৳${fmt(o.deliveryFee || 0)}${o.deliveryArea ? " (" + esc(o.deliveryArea) + ")" : ""}</span><span class="big">মোট ৳${fmt(o.totalAmount)}</span></div>
     <div class="l-pay">${esc(payLine)}</div>
     <div class="l-foot">
-      <div class="l-qr">${qrSvg(SHOP_URL)}</div>
+      <div class="l-qr">${qrSvg(SHOP_URL + (SHOP_URL.includes("?") ? "&" : "?") + "order=" + encodeURIComponent(o.id))}</div>
       <div class="l-bc"><div class="bc">${code128Svg(disp)}</div><div class="l-no">অর্ডার নং: ${esc(disp)}</div></div>
     </div>
   </div>`;
@@ -3467,6 +3480,62 @@ renderCatPick();
 renderCategoryFields();
 // ছোট অর্ডার আইডি: দুই প্যানেলে একই নিয়ম
 function orderCode(o) { return o.orderId || "AB-" + String(o.id).slice(0, 8).toUpperCase(); }
+
+/* ===== ডেলিভারি ম্যানেজমেন্ট ===== */
+const FB = "https://www.gstatic.com/firebasejs/10.8.1/firebase-";
+let riders = [], liveOrders;
+async function loadRiders() {
+  try { riders = (await getDocs(collection(db, "riders"))).docs.map((d) => ({ id: d.id, ...d.data() })); }
+  catch { return showToast("লোড হয়নি — Firestore রুলস দেখুন"); }
+  const ok = riders.filter((r) => r.approved && !r.banned);
+  const btn = (a, r, t) => `<button type="button" class="btn btn-sm btn-outline" data-rd="${a}" data-id="${esc(r.id)}">${t}</button>`;
+  $("#rdList").innerHTML = riders.map((r) => { const mine = allOrders.filter((o) => o.riderId === r.id); return `<div class="m-row"><span class="k"><b>${esc(r.name)}</b> (${esc(r.username)}) ${esc(r.phone || "")}<br>${r.banned ? "⛔ ব্যান" : r.approved ? "✅ অনুমোদিত" : "⏳ অনুমোদন বাকি"} · ${r.deviceId ? "📱 " + esc(r.deviceName || "ফোন লক") : "ফোন যুক্ত হয়নি"}${r.tryAt ? `<br>⚠️ অন্য ফোন থেকে চেষ্টা: <b>${esc(r.tryName)}</b>, ${new Date(r.tryAt.seconds * 1000).toLocaleString("bn-BD-u-nu-latn")}` : ""} · হাতে ${mine.filter((o) => !["Delivered","Returned","Cancelled"].includes(o.status)).length}, সম্পূর্ণ ${mine.filter((o) => o.status === "Delivered").length}</span><span class="v">${btn("docs", r, "কাগজপত্র")}${btn("approve", r, r.approved ? "অনুমোদন বাতিল" : "অনুমোদন")}${btn("ban", r, r.banned ? "আনব্যান" : "ব্যান")}${btn("reset", r, "ফোন রিসেট")}</span></div>`; }).join("") || "কেউ নেই";
+  $("#rdSel").innerHTML = ok.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("");
+  $("#rdFree").innerHTML = freeOrders().map((o) => `<label class="m-row"><input type="checkbox" value="${esc(o.id)}"><span>${esc(orderCode(o))} · ${esc(o.customerName || "")} · ${esc(o.customerAddress || "")}</span></label>`).join("") || "ভাগ করার মতো অর্ডার নেই";
+}
+const freeOrders = () => allOrders.filter((o) => o.status === "Confirmed" && !o.riderId).reverse();
+$("#rdForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = $("#rdUser").value.trim(), name = $("#rdName").value.trim();
+  let sec, del;
+  try {
+    const A = await import(FB + "app.js"), U = await import(FB + "auth.js"); del = A.deleteApp;
+    sec = A.initializeApp(firebaseConfig, "rider" + Date.now()); // অ্যাডমিন লগ আউট হবে না
+    const cred = await U.createUserWithEmailAndPassword(U.getAuth(sec), username + "@rider.amarbazar.app", $("#rdPass").value);
+    await setDoc(doc(db, "riders", cred.user.uid), { username, name, approved: false, banned: false, deviceId: null, createdAt: Timestamp.now() });
+    await U.signOut(U.getAuth(sec));
+    e.target.reset(); showToast("অ্যাকাউন্ট তৈরি হয়েছে"); loadRiders();
+  } catch (err) { showToast(err.code === "auth/email-already-in-use" ? "এই ইউজারনেম আগে থেকেই আছে" : "তৈরি হয়নি: " + (err.code || err.message)); }
+  finally { if (sec) del(sec); }
+});
+$("#rdList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-rd]"); if (!b) return;
+  const r = riders.find((x) => x.id === b.dataset.id), a = b.dataset.rd;
+  try {
+    if (a === "docs") {
+      const d = (await getDoc(doc(db, "riders", r.id, "private", "docs"))).data() || {};
+      const img = (v) => String(v || "").startsWith("data:image/") ? `<img src="${esc(v)}" style="width:100%;margin:6px 0">` : "<p>জমা দেয়নি</p>";
+      return openModal(r.name, `<p>ছবি</p>${img(d.photo)}<p>NID / জন্ম নিবন্ধন</p>${img(d.idDoc)}`, "");
+    }
+    if (!confirm(r.name + " — নিশ্চিত?")) return;
+    await updateDoc(doc(db, "riders", r.id), a === "approve" ? { approved: !r.approved } : a === "ban" ? { banned: !r.banned } : { deviceId: null, deviceName: null, tryName: null, tryAt: null });
+    loadRiders();
+  } catch { showToast("কাজটি হয়নি"); }
+});
+$("#rdGive").addEventListener("click", async () => {
+  const r = riders.find((x) => x.id === $("#rdSel").value); if (!r) return showToast("অনুমোদিত ডেলিভারি ম্যান নেই");
+  let ids = $$("#rdFree input:checked").map((i) => i.value);
+  if (!ids.length) ids = freeOrders().slice(0, Math.max(0, Number($("#rdCount").value))).map((o) => o.id);
+  if (!ids.length) return showToast("অর্ডার বাছুন বা সংখ্যা দিন");
+  try { for (const id of ids) await updateDoc(doc(db, "orders", id), { riderId: r.id, riderName: r.name, assignedAt: Timestamp.now() });
+    showToast(ids.length + "টা অর্ডার দেওয়া হলো"); } catch { showToast("সব অর্ডার দেওয়া যায়নি"); }
+  await loadOrders(); loadRiders();
+});
+onAuthStateChanged(auth, async (u) => {
+  if (!u || liveOrders) return;
+  const F = await import(FB + "firestore.js");
+  liveOrders = F.onSnapshot(collection(db, "orders"), () => loadOrders());
+});
 
 </script>
 <script>
